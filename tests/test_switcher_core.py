@@ -86,6 +86,37 @@ class TestSwitcherCore(unittest.TestCase):
             self.assertEqual((bili_root / "mj_sdk" / "res" / "app_config.dat").read_bytes(), b"BILI")
 
     @patch("core.resource_pool.is_game_running", return_value=False)
+    def test_incremental_cefview_preserved_and_source_refreshed(self, _mock_running):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = root / "sources"
+            backups = root / "backups"
+            bili_root = _create_fake_game_root(root / "cn_client", is_bilibili=True)
+            offi_root = _create_fake_game_root(root / "offi_donor", is_bilibili=False)
+
+            for g in (bili_root, offi_root):
+                cef = g / "AzurPromilia_Data" / "Plugins" / "mj_sdk" / "CefView"
+                cef.mkdir(parents=True, exist_ok=True)
+                (cef / "libcef.dll").write_bytes(b"LIVE_CEF" if g == bili_root else b"OLD_CEF")
+
+            extract_channel_source(bili_root, "bilibili", sources_dir=sources)
+            extract_channel_source(offi_root, "official", sources_dir=sources)
+
+            # Simulate game update upgrading PCGameSDK.dll in live bilibili directory
+            (bili_root / "AzurPromilia_Data" / "Plugins" / "mj_sdk" / "PCGameSDK.dll").write_bytes(b"NEW_SDK_V2")
+            switch_cn_channel(bili_root, "bilibili", "official", sources_dir=sources, backups_dir=backups)
+
+            # Live CefView must be preserved (incremental skip) and upgraded bilibili SDK must be auto-refreshed
+            self.assertEqual(
+                (bili_root / "AzurPromilia_Data" / "Plugins" / "mj_sdk" / "CefView" / "libcef.dll").read_bytes(),
+                b"LIVE_CEF",
+            )
+            self.assertEqual(
+                (sources / "bilibili" / "Plugins_mj_sdk" / "PCGameSDK.dll").read_bytes(),
+                b"NEW_SDK_V2",
+            )
+
+    @patch("core.resource_pool.is_game_running", return_value=False)
     def test_hardlink_pool_and_unlink(self, _mock_running):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -131,6 +131,7 @@ class SwitcherConfig:
     launch_options: LaunchOptions = field(default_factory=LaunchOptions)
     selected_target_server: str = "official"
     anti_blur_patch_dir: str = ""
+    last_known_version: str = ""
 
     def save(self, path: Path = CONFIG_FILE) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -158,6 +159,7 @@ class SwitcherConfig:
                 launch_options=launch_opts,
                 selected_target_server=str(raw.get("selected_target_server", "official")),
                 anti_blur_patch_dir=str(raw.get("anti_blur_patch_dir", "")),
+                last_known_version=str(raw.get("last_known_version", "")),
             )
         except Exception:
             return cls()

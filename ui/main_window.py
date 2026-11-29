@@ -663,6 +663,23 @@ class SwitcherMainWindow(FluentWindow):
 
         cn_inst = self._active_cn_installation()
         if cn_inst:
+            if cn_inst.version and cn_inst.version != "未知":
+                prev_ver = self.config.last_known_version
+                if prev_ver and prev_ver != cn_inst.version:
+                    self._append_log(
+                        f"[!] 检测到客户端版本更新 ({prev_ver} -> {cn_inst.version})，建议核对反虚化与硬链接状态。"
+                    )
+                    InfoBar.warning(
+                        "检测到版本更新",
+                        f"游戏已更新至 {cn_inst.version}，建议核对反虚化或硬链接状态。",
+                        parent=self,
+                        position=InfoBarPosition.TOP,
+                        duration=5000,
+                    )
+                if prev_ver != cn_inst.version:
+                    self.config.last_known_version = cn_inst.version
+                    self.config.save()
+
             self.hero_badge.setText(cn_inst.server_display_name)
             self.lbl_active_server.setText(f"当前主目录区服: {cn_inst.server_display_name}")
             self.lbl_install_dir.setText(f"安装目录: {cn_inst.install_root}")

@@ -88,6 +88,8 @@ The `plugin/` folder implements `GameHub`'s plugin spec (`manifest.json` + `runn
 
 ## 项目交接与变更记录 / Handover & Changelog
 
+- **2026-11-29 | 极速差异切换、源自动保鲜与版本更新提示**
+  - 新增 `CefView`（~250MB）跳过机制，官↔B 切换仅替换差异 SDK 与配置；切换前自动保鲜当前一致区服源，防止大版本更新后降级；新增 `_index/version` 变更提醒。
 - **2026-11-26 | v1.0.0 正式发布 & 中英双语文档**
   - 完善中英双语 README、MIT 许可证与多层级免责声明；发布包含内置官/B 双服源的 `v1.0.0` 发行包。
 - **2026-11-26 | 原创启动器面板重构 & 内置反虚化扩展**

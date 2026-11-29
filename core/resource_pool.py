@@ -194,6 +194,35 @@ def backup_channel_files(
     return dest
 
 
+def _copy_sdk_incremental(src_sdk: Path, dst_sdk: Path) -> bool:
+    """Copy Plugins/mj_sdk while preserving existing CefView (~250MB) when already present.
+
+    Returns True if incremental mode (CefView preserved) was used.
+    """
+    src_cef = src_sdk / "CefView"
+    dst_cef = dst_sdk / "CefView"
+    if dst_sdk.is_dir() and dst_cef.is_dir() and src_cef.is_dir():
+        for entry in list(dst_sdk.iterdir()):
+            if entry.name == "CefView":
+                continue
+            if entry.is_dir():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
+        for entry in src_sdk.iterdir():
+            if entry.name == "CefView":
+                continue
+            target = dst_sdk / entry.name
+            if entry.is_dir():
+                shutil.copytree(entry, target)
+            else:
+                shutil.copy2(entry, target)
+        return True
+
+    _copy_tree_overwrite(src_sdk, dst_sdk)
+    return False
+
+
 def switch_cn_channel(
     game_root: Path,
     current_server: str,
@@ -212,8 +241,12 @@ def switch_cn_channel(
             f"尚未缓存 [{target_server}] 的渠道源。请先导入一次 [{target_server}] 客户端目录以提取源。"
         )
 
-    if current_server in ("official", "bilibili") and not get_source_status(current_server, sources_dir):
-        extract_channel_source(game_root, current_server, sources_dir, log=log)
+    # Keep current server's source cache fresh on major updates when directory state is consistent
+    if current_server in ("official", "bilibili") and current_server != target_server:
+        has_bl = (game_root / "AzurPromilia_Data" / "Plugins" / "mj_sdk" / "BLPlatform64").is_dir()
+        is_consistent = (current_server == "bilibili" and has_bl) or (current_server == "official" and not has_bl)
+        if is_consistent and (game_root / "mj_sdk" / "res" / "app_config.dat").is_file():
+            extract_channel_source(game_root, current_server, sources_dir, log=log)
 
     if current_server in ("official", "bilibili") and not get_backup_status(current_server, backups_dir):
         backup_channel_files(game_root, current_server, backups_dir, log=log)
@@ -223,9 +256,10 @@ def switch_cn_channel(
     shutil.copy2(target_src / "app_config.dat", dst_cfg)
 
     dst_sdk = game_root / "AzurPromilia_Data" / "Plugins" / "mj_sdk"
-    _copy_tree_overwrite(target_src / "Plugins_mj_sdk", dst_sdk)
+    incremental = _copy_sdk_incremental(target_src / "Plugins_mj_sdk", dst_sdk)
     if log:
-        log(f"[√] 已完成渠道热切换: {current_server} -> {target_server}")
+        mode_tag = "极速差异同步 (跳过 CefView)" if incremental else "全量同步"
+        log(f"[√] 已完成渠道热切换 [{mode_tag}]: {current_server} -> {target_server}")
 
 
 def link_shared_resources(
